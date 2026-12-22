@@ -1,0 +1,20 @@
+\begin{table}[H]
+\centering
+\small
+\caption{Localizer decoders and variants: mean holdout mAP (the selection criterion) and tune mAP@0.4. The component decoder thresholds the heatmap and boxes connected regions; the peak decoder (a mitigation from the failure analysis) places a class-typical box on each heatmap peak. Bold rows are the locked localizers.}
+\label{tab:locselect}
+\begin{tabular}{lllrr}
+\toprule
+Localizer & Decoder & Variant & Holdout mAP & Tune mAP@0.4 \\
+\midrule
+\textbf{Level 1 (patches)} & \textbf{peak} & \textbf{heatmap x image prob} & \textbf{0.0161} & \textbf{0.0154} \\
+Level 1 (patches) & components & heatmap x image prob & 0.0066 & 0.0057 \\
+Level 1 (patches) & peak & heatmap & 0.0047 & 0.0046 \\
+Level 1 (patches) & components & heatmap & 0.0029 & 0.0023 \\
+\textbf{Level 2 (feature map)} & \textbf{components} & \textbf{heatmap x image prob} & \textbf{0.0616} & \textbf{0.0481} \\
+Level 2 (feature map) & peak & heatmap x image prob & 0.0605 & 0.0408 \\
+Level 2 (feature map) & components & heatmap & 0.0505 & 0.0569 \\
+Level 2 (feature map) & peak & heatmap & 0.0305 & 0.0334 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,28 @@
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Per-class AP on the evaluation split. Classification AP for the two locked classifiers and the frozen reference; localization AP@0.4 for the two locked localizers and the location prior (x L2 probability). Train pos.: majority positives in train. $^\dagger$ fewer than 20 evaluation positives.}
+\label{tab:finalperclass}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Class & Train pos. & Eval pos. & Boxes & L1 & Frozen & L2 & Loc L1 & Loc L2 & Prior \\
+\midrule
+Aortic enlargement & 1,632 & 354 & 350 & 0.734 & 0.763 & 0.805 & 0.128 & 0.084 & 0.118 \\
+Atelectasis$^\dagger$ & 49 & 8 & 4 & 0.102 & 0.032 & 0.046 & 0.086 & 0.000 & 0.000 \\
+Calcification & 118 & 31 & 32 & 0.065 & 0.079 & 0.069 & 0.000 & 0.015 & 0.000 \\
+Cardiomegaly & 1,275 & 258 & 254 & 0.707 & 0.705 & 0.820 & 0.071 & 0.079 & 0.174 \\
+Consolidation$^\dagger$ & 85 & 16 & 15 & 0.204 & 0.203 & 0.284 & 0.012 & 0.063 & 0.000 \\
+ILD & 113 & 23 & 36 & 0.048 & 0.242 & 0.394 & 0.014 & 0.123 & 0.000 \\
+Infiltration & 169 & 34 & 35 & 0.082 & 0.132 & 0.196 & 0.011 & 0.082 & 0.000 \\
+Lung Opacity & 363 & 86 & 74 & 0.323 & 0.317 & 0.419 & 0.001 & 0.067 & 0.001 \\
+Nodule/Mass & 286 & 55 & 74 & 0.108 & 0.088 & 0.113 & 0.000 & 0.001 & 0.000 \\
+Other lesion & 262 & 52 & 45 & 0.099 & 0.105 & 0.208 & 0.000 & 0.002 & 0.000 \\
+Pleural effusion & 440 & 93 & 93 & 0.417 & 0.479 & 0.556 & 0.000 & 0.133 & 0.000 \\
+Pleural thickening & 604 & 138 & 128 & 0.313 & 0.384 & 0.397 & 0.000 & 0.023 & 0.000 \\
+Pneumothorax$^\dagger$ & 35 & 14 & 14 & 0.041 & 0.067 & 0.161 & 0.007 & 0.002 & 0.000 \\
+Pulmonary fibrosis & 716 & 158 & 169 & 0.284 & 0.376 & 0.461 & 0.001 & 0.065 & 0.000 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}

@@ -1,0 +1,26 @@
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Per-class tune AP (raw probabilities) with 95\% bootstrap CIs. $^\dagger$ fewer than 20 tune positives.}
+\label{tab:perclass}
+\begin{tabular}{lrrr}
+\toprule
+Class & Tune pos. & Baseline AP [CI] & Transfer AP [CI] \\
+\midrule
+Aortic enlargement & 360 & 0.755 [0.709, 0.801] & 0.757 [0.713, 0.800] \\
+Atelectasis$^\dagger$ & 5 & 0.059 [0.003, 0.377] & 0.117 [0.003, 0.502] \\
+Calcification & 28 & 0.031 [0.018, 0.058] & 0.051 [0.026, 0.123] \\
+Cardiomegaly & 284 & 0.752 [0.702, 0.803] & 0.721 [0.668, 0.777] \\
+Consolidation & 20 & 0.179 [0.055, 0.371] & 0.076 [0.037, 0.172] \\
+ILD$^\dagger$ & 16 & 0.077 [0.008, 0.226] & 0.115 [0.022, 0.277] \\
+Infiltration & 42 & 0.114 [0.070, 0.200] & 0.155 [0.076, 0.287] \\
+Lung Opacity & 98 & 0.371 [0.278, 0.484] & 0.391 [0.298, 0.504] \\
+Nodule/Mass & 64 & 0.119 [0.072, 0.195] & 0.119 [0.072, 0.194] \\
+Other lesion & 48 & 0.107 [0.067, 0.191] & 0.113 [0.055, 0.203] \\
+Pleural effusion & 101 & 0.531 [0.425, 0.628] & 0.678 [0.586, 0.761] \\
+Pleural thickening & 140 & 0.319 [0.255, 0.397] & 0.372 [0.304, 0.456] \\
+Pneumothorax$^\dagger$ & 9 & 0.145 [0.003, 0.447] & 0.067 [0.006, 0.340] \\
+Pulmonary fibrosis & 143 & 0.315 [0.247, 0.398] & 0.320 [0.250, 0.395] \\
+\bottomrule
+\end{tabular}
+\end{table}

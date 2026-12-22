@@ -1,0 +1,418 @@
+% CMPS 261 Group 20 final report: chest X-ray abnormality classification and localization (VinDr-CXR).
+% Every table and every number in the text comes from results/ via src/export_tables.py:
+%   python src\export_tables.py      (writes tables/*.tex and tables/values.tex)
+% Never type a result into this file; use a \macro from tables/values.tex or \input a table.
+% A bold ?? or a "Pending" box marks a result that has not been produced yet.
+% Figures are copies of results/*/figures/*.png in figures/ (no patient images).
+\documentclass[11pt]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep, leftmargin=*}
+\captionsetup{font=small}
+
+\input{tables/values.tex}
+\graphicspath{{figures/}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\githuburl}{\url{https://github.com/HusseinZein1/cmps261-vindr-cxr}}
+% Figure that degrades to a visible placeholder when the file does not exist.
+\newcommand{\resultfigure}[3]{%
+  \begin{figure}[!htbp]\centering
+  \IfFileExists{figures/#1}{\includegraphics[width=#2\linewidth]{#1}}%
+    {\fbox{\parbox{0.8\linewidth}{\centering\textit{Pending figure: figures/#1}}}}
+  \caption{#3}\label{fig:#1}\end{figure}}
+
+\title{Chest X-ray Abnormality Classification and Localization on VinDr-CXR:\\
+Methodology, Calibration and Failure Analysis}
+\author{Group 20: Saeed Moghrabi, Neama Neama, Hussein Zein\\CMPS 261, American University of Beirut\\
+\small Code and results: \githuburl}
+\date{20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study 14-class multi-label abnormality classification and box localization on chest X-rays from the VinBigData
+release of VinDr-CXR (15,000 images, three radiologists per image), with a fixed
+\SplitTrain{}/\SplitTune{}/\SplitEval{} train/tune/evaluation split. The evaluation split stayed locked until every
+choice was frozen and was then scored once. We compare a classical model (HOG and intensity features with logistic
+regression) with a MobileNetV3-Small network. The network is fine-tuned in its last three blocks; the same backbone
+frozen with a linear head serves as a reference. On the evaluation split the fine-tuned network reaches macro average
+precision (AP) \EvalLTwoAP{} against \EvalLOneAP{} for the classical model, a paired gain of +\EvalLTwoMinusLOne{}
+\EvalLTwoMinusLOneCI{}. Fine-tuning adds +\EvalLTwoMinusFrozen{} \EvalLTwoMinusFrozenCI{} over the frozen backbone at
+almost no extra inference cost. Raw probabilities are badly calibrated; Platt scaling fitted on held-out training
+predictions fixes this without changing the ranking. Localization is weak: the best localizer reaches mAP@0.4
+\EvalLocLTwoMAPFour{}, against \EvalPriorLTwoMAPFour{} for a fixed-box location prior, and the classical localizer
+barely beats that prior. Failures concentrate on small lesions, rare classes and findings the readers disagreed on.
+\end{abstract}
+
+\section{Introduction}
+Chest radiographs are the most common imaging examination, and automated triage could help where radiologists are
+scarce. Two properties of the data make the task harder than ordinary image classification. First, radiologists
+disagree: in VinDr-CXR each image was read by three readers, and a finding marked by one reader is often not marked by
+the others. The ``ground truth'' is therefore a choice we make. Second, the classes are highly imbalanced: Aortic
+enlargement has over a thousand training positives, Pneumothorax a few dozen.
+
+The project is about methodology, not leaderboard accuracy. We ask:
+(1) under a fair protocol, does a pretrained network beat a classical baseline, and by how much;
+(2) are the predicted probabilities calibrated;
+(3) does the choice of label target (majority, union, or soft votes) matter;
+(4) can simple localizers find the abnormalities, and do they beat a trivial location prior;
+(5) where and why do the models fail;
+(6) how sensitive are the conclusions to the particular data split; and
+(7) is the extra complexity worth it?
+Our main contributions are a leakage-free selection protocol, with thresholds and calibrators fitted on held-out
+training predictions and the evaluation split opened once; a calibrated comparison with paired bootstrap intervals;
+and an honest failure analysis, including a location-prior baseline that exposes how weak our localizers are.
+
+\section{Dataset}
+\paragraph{Images and labels.} We use the VinBigData Kaggle release of VinDr-CXR~\cite{vinbig,vindr}: 15,000
+posterior-anterior chest X-rays, each annotated by three radiologists with image-level findings and boxes for 14
+abnormality classes (plus ``No finding''). We use a third-party 512-pixel PNG conversion~\cite{png}, so DICOM
+windowing and resizing are inherited and not under our control. Our main target is the \emph{majority} label: a class
+is positive if at least two of the three readers marked it. We also keep the \emph{union} label (at least one reader)
+and the \emph{soft} label (fraction of readers). The two hard targets differ a lot: per class, the majority label keeps
+only \MajorityShareOfUnionMin--\MajorityShareOfUnionMax\% of the union positives in train.
+
+\paragraph{Split.} The images are split once by image (seed 7057) into \SplitTrain{} train, \SplitTune{} tune and
+\SplitEval{} evaluation images, stratified on whether any abnormality is present. The dataset's anonymised IDs do not
+identify patients, so the split is not verified at patient level. Code that loads the evaluation split refuses to run
+unless an explicit unlock file exists. That file was created only for the final run (Section~\ref{sec:final}).
+
+\paragraph{Near-duplicate audit.} Because the split is by image, we checked for near-duplicate images across splits.
+A 64-bit difference hash flagged \DupHashPairs{} pairs within Hamming distance 4, involving \DupHashImages{} images.
+Hashing over-flags chest X-rays, since every frontal radiograph shares the same anatomy. We therefore re-checked every
+flagged pair by pixel correlation on $64\times64$ thumbnails. Only \DupNinetyEightPairs{} pairs reach $r \geq 0.98$,
+and \DupNinetyEightCross{} of them cross splits. We kept the split. As a sensitivity check, every analysis also reports
+results without the images in cross-split pairs with $r \geq 0.97$ (\DupTuneExcluded{} tune and \DupEvalExcluded{}
+evaluation images). The exclusion never changes a conclusion; on the evaluation split, macro AP moves by at most
+\NearDupMaxClassifier{}.
+
+\paragraph{Consensus boxes.} Readers draw boxes independently, so we fuse them. Within each image and class, reader
+boxes are clustered greedily (largest first; a box joins a cluster at IoU $\geq 0.4$ with the fused box; at most one
+box per reader per cluster). Clusters supported by at least two readers become \emph{majority boxes}. Of
+\ReaderBoxes{} train and tune reader boxes, this gives \MajorityBoxesTrain{} train and \MajorityBoxesTune{} tune
+majority boxes; the evaluation split has \MajorityBoxesEval{}. Many boxes are tiny: on tune the median Nodule/Mass box
+covers \MedianAreaNodule\% of the image (\NoduleShareBelowOnePct\% are under 1\%), against \MedianAreaCardiomegaly\%
+for Cardiomegaly. Some majority-positive images have no consensus box at all, because the readers marked different
+places.
+
+\section{Models and protocol}
+\paragraph{Classifier L1 (classical).} Images are resized to 128 pixels. Features are a histogram of oriented
+gradients (HOG~\cite{hog}, 16-pixel cells) concatenated with a coarse intensity thumbnail. One class-balanced
+logistic regression per class is trained on them ($C = 0.001$, majority targets, all of train). HOG captures edges and
+shapes, such as the heart border or the costophrenic angles; intensity captures diffuse opacity. The ablations
+(Table~\ref{tab:ablation}) show the two are complementary.
+
+\paragraph{Classifier L2 (neural).} MobileNetV3-Small~\cite{mobilenet} pretrained on ImageNet, at 224 pixels, with a
+fresh 14-output head trained with class-weighted binary cross-entropy. The last three blocks are fine-tuned with
+BatchNorm statistics frozen and light augmentation (rotation $\pm7^\circ$, brightness and contrast $\pm10\%$, no
+horizontal flip, since the heart's side matters). We chose a small backbone because all training ran on a laptop CPU.
+The \emph{frozen reference} is the same backbone, fully frozen, with only a linear head trained (the progress-report
+model). It isolates what fine-tuning adds.
+
+\paragraph{Localizers.} \emph{Localizer L1} classifies $64\times64$ patches with HOG, intensity and patch-position
+features (per-class logistic regression), giving a coarse heatmap per class. \emph{Localizer L2} reads the frozen
+MobileNetV3-Small feature map of the 512-pixel image (a $16\times16$ grid) and trains a $1\times1$-convolution head on
+it, one output per class. Both heatmaps become boxes through a decoder. The \emph{component} decoder thresholds the
+heatmap and boxes each connected region. The \emph{peak} decoder places a box of the class's typical size on each
+local maximum. Box scores can be multiplied by the classifier's image-level probability. As a floor, the
+\emph{location prior} predicts one box per class at the mean position and size of that class's training boxes,
+scored by the classifier probability. It uses no image content to place the box.
+
+\paragraph{Selection protocol.} The rule is that nothing is scored on rows it was fitted on.
+\begin{itemize}
+\item \textbf{Progress-report models.} Classifier L1's $C$ and the frozen reference's settings were chosen on tune in
+  the progress report, so their tune numbers are optimistic.
+\item \textbf{Everything after the progress report} (ablations, fine-tuning, the localizers' $C$, epoch, thresholds and
+  decoder) was selected on a fixed, stratified 20\% holdout of train. Tune was used only for reporting.
+\item \textbf{Calibrators and thresholds.} Per-class Platt scaling~\cite{platt} and F1-optimal thresholds were fitted
+  on 5-fold out-of-fold train predictions for Classifier L1 and the frozen reference. For Classifier L2 they were
+  fitted on its holdout predictions. They were then applied unchanged to tune and evaluation.
+\item \textbf{Tie rule.} A variant replaces the reference only if its holdout gain exceeds holdout noise.
+\item \textbf{Locking.} The final models, calibrators and thresholds were frozen with SHA-256 hashes. A dry run on tune
+  reproduced the locked tune results exactly before the evaluation split was opened, once.
+\end{itemize}
+Uncertainty comes from 1,000 bootstrap resamples of images, shared across models, so differences are \emph{paired}.
+AP is the primary metric because it is sensitive to the rare positives that matter. Localization uses COCO-style
+101-point AP at IoU 0.4 (the VinBigData convention) and 0.5, averaged over classes (mAP).
+
+\section{Results}
+\subsection{Fair comparison and calibration}
+\input{tables/tab_classification.tex}
+Table~\ref{tab:classification} re-evaluates the two progress-report models under one protocol.
+
+\paragraph{Fair thresholds reverse the F1 ordering.} The progress report fitted thresholds on tune and scored them on
+tune, giving the baseline a macro F1 of \ProgBaselineMacroFOne{} against \ProgTransferMacroFOne{} for the frozen
+network. With thresholds fitted on train out-of-fold predictions, the ordering reverses: \BaselineFOneOOF{} against
+\TransferFOneOOF{}.
+
+\paragraph{The AP gap is not significant on tune.} The paired AP difference (frozen $-$ baseline) is \APDiff{}
+\APDiffCI{}, and the frozen network did not win in \APDiffPropLeZero{} of resamples. The AUC difference, +\AUCDiff{}
+\AUCDiffCI{}, is significant.
+
+\paragraph{Raw probabilities are miscalibrated.} Class-weighted training inflates them: raw Brier scores of
+\BaselineBrierRaw{} and \TransferBrierRaw{} are worse than always predicting the training prevalence
+(\PrevalenceBrier{}). Platt scaling brings them to \BaselineBrierPlatt{} and \TransferBrierPlatt{}, both better than
+prevalence, and cuts ECE from \BaselineECERaw{} to \BaselineECEPlatt{} (baseline) and from \TransferECERaw{} to
+\TransferECEPlatt{} (frozen). Figure~\ref{fig:reliability_transfer.png} shows the raw curves far below the diagonal
+and the calibrated ones on it.
+
+\paragraph{Platt beats isotonic regression.} Isotonic regression~\cite{isotonic} reaches the same Brier score, but its
+flat steps create ties that lower AP by \BaselineIsotonicAPDrop{} (baseline) and \TransferIsotonicAPDrop{} (frozen).
+Platt scaling is monotone, so it leaves AP and AUC unchanged.
+
+\paragraph{Calibrated probabilities need fitted thresholds.} Thresholding calibrated probabilities at 0.5 collapses F1
+(to \BaselineFOneHalfPlatt{} for the baseline), because rare-class probabilities seldom reach 0.5.
+
+\paragraph{Disagreement images carry most of the error.} After calibration, Brier is \BaselineBrierPlattDisagree{} on
+images where readers disagreed, against \BaselineBrierPlattAgree{} where they agreed.
+
+\resultfigure{reliability_transfer.png}{0.98}{Reliability of the frozen MobileNetV3 model on tune: raw, Platt and
+isotonic (calibrators fitted on train out-of-fold predictions). Four common classes and all classes pooled.}
+
+\subsection{Label target}
+\input{tables/tab_targets.tex}
+Table~\ref{tab:targets} trains each model on majority, union and soft targets with the hyperparameters left unchanged.
+A model is best at the target it was trained for: union-trained models score highest against union labels, but are
+worse against majority labels and have a worse majority Brier, because they predict more positives by design.
+
+The comparisons against majority labels:
+\begin{itemize}
+\item \textbf{Soft targets help the frozen network:} +\TargetTransferSoft{} \TargetTransferSoftCI{}.
+\item \textbf{Union targets hurt the baseline:} \TargetBaselineUnion{} \TargetBaselineUnionCI{}.
+\item \textbf{The other two changes are within noise.}
+\item \textbf{AUC rises with every broader target} (by +\TargetBaselineUnionAUC{} to +\TargetTransferUnionAUC{}).
+  Learning from all readers' marks improves the overall ranking, but not always the top of it, which is what AP
+  rewards.
+\end{itemize}
+We kept majority targets for the locked models: they match the evaluation labels, and the soft-target gain was not
+confirmed for the fine-tuned network (Section~\ref{sec:limits}).
+
+\subsection{Ablations and fine-tuning}
+All ablations were trained on the 80\% fit part of train and ranked on the holdout; the full table is
+Table~\ref{tab:ablation} in Appendix~\ref{app:tables}.
+\paragraph{Classical family.} Removing intensity or HOG features hurts (intensity alone: \AblIntensityOnlyDiff{}
+\AblIntensityOnlyDiffCI{}). Finer HOG cells and a larger input are both worse, with several times as many features.
+PCA plus logistic regression adds nothing. We used it as a cheaper stand-in for gradient boosting, which was too slow
+for our CPU budget. Soft targets were narrowly best on the holdout (\AblClassicalSoftHoldout{} vs
+\AblClassicalRefHoldout{} for the reference).
+\paragraph{Neural family.} Fine-tuning the last three blocks is by far the largest gain: holdout AP
+\AblFineTuneHoldout{} against \AblFrozenRefHoldout{} for the frozen reference, and +\AblFineTuneDiff{}
+\AblFineTuneDiffCI{} on tune. It costs \FineTuneMinutes{} minutes of CPU training. Higher input resolution helps the
+frozen model somewhat (320 pixels: +\AblThreeTwentyDiff{} \AblThreeTwentyDiffCI{}), and soft targets help it slightly
+(+\AblFrozenSoftDiff{} \AblFrozenSoftDiffCI{}). Larger frozen backbones are \emph{worse}
+(MobileNetV3-Large \AblLargeDiff{}, EfficientNet-B0 \AblEffNetDiff{}): with a frozen encoder, their ImageNet features
+transfer less well to radiographs. A hidden layer adds little for many more parameters.
+\paragraph{Locked choice.} By the tie rule, Classifier L1 stays the majority-target HOG model: the soft variant's
+holdout gain was within noise and its tune difference was \AblClassicalSoftDiff{} \AblClassicalSoftDiffCI{}.
+Classifier L2 is the fine-tuned network.
+
+\subsection{Localization against a location prior}
+Table~\ref{tab:locselect} (Appendix~\ref{app:tables}) lists every decoder and variant with its holdout mAP (the selection criterion) and its tune
+mAP@0.4. On the holdout, Localizer L2 is best with the component decoder and image-probability weighting. Localizer
+L1 is best with the peak decoder, introduced as a mitigation in the failure analysis.
+
+\paragraph{Localizer L1 does not beat the prior on tune.} The peak decoder clearly improves its tune mAP
+(+\PeakLevelOneGain{} \PeakLevelOneGainCI{}). Even so, it reaches only \TuneLocLOneMAPFour{} against
+\TunePriorLOneMAPFour{} for the location prior (difference \PeakLevelOneVsPrior{} \PeakLevelOneVsPriorCI{}). The
+diagnosis is the patch classifier, not a bug. A $64\times64$ patch cannot see global properties such as an enlarged
+heart outline, so the heatmap mostly learns ``where the heart usually is''.
+
+\paragraph{Level 2 clearly beats the prior.} With the component decoder and no probability weighting it reaches
+\LevelTwoMAPFour{}, a paired gain of +\LevelTwoVsPrior{} \LevelTwoVsPriorCI{} over the prior. The peak decoder hurts it
+(\PeakLevelTwoChange{} \PeakLevelTwoChangeCI{}), because a typical-size box fits pleural effusions and enlarged hearts
+badly.
+
+\paragraph{Holdout and tune disagree for Level 2.} The holdout prefers multiplying by the image probability, while
+tune prefers the heatmap alone. The margins are small, and we followed the holdout.
+
+\paragraph{The prior wins on fixed-location findings.} It gets nearly all of its AP from Cardiomegaly and Aortic
+enlargement, which sit in almost the same place in every frontal radiograph.
+
+\subsection{Failure analysis}
+The analysis uses the locked models on tune and is descriptive. Groups differ in class mix and prevalence, so no
+difference is causal.
+
+\paragraph{Rare classes.} Per-class AP rises with the number of training positives (Spearman $\rho$ =
+\SpearmanLOne{} for L1 and \SpearmanLTwo{} for L2; Figure~\ref{fig:ap_vs_support_locked.png}). The two large,
+common classes reach high AP, while the rarest classes have intervals spanning most of the scale. Support is
+confounded with lesion type, so more data alone might not close the gap.
+\resultfigure{ap_vs_support_locked.png}{0.62}{Per-class tune AP of the locked classifiers (95\% bootstrap CI),
+sorted by training positives (train / tune positives in brackets).}
+
+\paragraph{Small lesions.} Within each class, we split positives into terciles by the size of their largest consensus
+box (Figure~\ref{fig:lesion_size_locked.png}, left). L2 is better than L1 in every size group, but small lesions stay
+harder (mean AP \SizeSmallLTwo{} small vs \SizeLargeLTwo{} large). Positives with no agreed location are the hardest
+(\SizeNoBoxLTwo{}). Localizer L2 finds large boxes far more often than small ones (recall at IoU 0.4: \RecallLargeLTwo{}
+vs \RecallSmallLTwo{}). Small boxes are found mainly by L1's peak decoder, which places up to five boxes per class and
+image, buying recall at the cost of precision.
+\resultfigure{lesion_size_locked.png}{0.98}{Left: classification AP by within-class lesion-size tercile. Middle and
+right: localization recall at IoU 0.4 by box size and by how many readers agreed on the location (tune, locked models).}
+
+\paragraph{Reader disagreement.} The two classifiers fail in different ways (Table~\ref{tab:agreement}).
+\begin{itemize}
+\item \textbf{L2 is confident on clear negatives} (median probability \AgreeLTwoZeroMedian{} where no reader marked
+  the class) and is less swayed than L1 by single-reader marks (\AgreeLTwoOneMedian{} vs \AgreeLOneOneMedian{}).
+\item \textbf{L2 is conservative on borderline positives.} Where two of three readers marked the class, its median
+  probability is \AgreeLTwoTwoMedian{} and its Brier score \AgreeLTwoTwoBrier{}, worse than L1's
+  \AgreeLOneTwoBrier{}.
+\item \textbf{Its largest errors are missed positives on split decisions.} \HighErrLTwoFN{} of L2's
+  \HighErrLTwoTotal{} highest-loss errors are false negatives, \HighErrLTwoFNTwoReaders{} of them on 2-of-3-reader
+  pairs. L1's are mostly false positives (\HighErrLOneFP{}), \HighErrLOneFPZeroReaders{} of them on pairs no reader
+  marked.
+\item \textbf{Localization follows reader agreement too.} Localizer L2 finds boxes that all three readers agreed on
+  \RecallThreeReadersLTwo{} of the time, against \RecallTwoReadersLTwo{} for 2-of-3 boxes.
+\end{itemize}
+\input{tables/tab_agreement.tex}
+
+\paragraph{Image quality.} The darkest and lowest-contrast quintiles have the lowest macro AP for both models. Other
+proxies (sharpness, border fraction) show no consistent trend, and per-quintile AP is noisy, so we treat this as a
+weak hint only.
+
+\subsection{Split sensitivity}
+\input{tables/tab_splits.tex}
+To test whether conclusions depend on one lucky split, we kept the evaluation split fixed and re-split train+tune with
+\SplitSeeds{} seeds (the original plus four new tune sets), refitting the frozen models and the Level 2 localizer each
+time (Table~\ref{tab:splits}, Figure~\ref{fig:split_sensitivity.png}).
+\begin{itemize}
+\item \textbf{AP and Brier: the ranking holds.} The frozen network beats the baseline on macro AP on every split,
+  by \SplitAPMarginMin--\SplitAPMarginMax{}. The original split has the \emph{smallest} margin
+  (\SplitAPMarginOriginal{}), so the non-significant tune difference was partly bad luck. Raw Brier also favours the
+  frozen network on every split.
+\item \textbf{AUC: it does not.} The frozen network's AUC advantage on the original split does not hold on every
+  re-split.
+\item \textbf{Localization: the original split was lucky.} Level 2's mAP@0.4 on the original split
+  (\SplitLevelTwoMax{}) is the highest of the five; the mean, \SplitLevelTwoMean{} $\pm$ \SplitLevelTwoSD{}, is the more
+  honest estimate.
+\item \textbf{Rare-class support varies a lot between splits,} which explains part of the variance.
+\end{itemize}
+\resultfigure{split_sensitivity.png}{0.98}{Tune metrics across five train/tune splits with the evaluation split
+fixed (hollow marker = original split; bar = mean $\pm$ sd). Frozen models and the Level 2 localizer only.}
+
+\subsection{Complexity trade-off: is it worth it?}
+\input{tables/tab_complexity.tex}
+All models were timed on the same CPU and the same 32 tune images, on mains power
+(Table~\ref{tab:complexity}). Absolute milliseconds vary between runs on a laptop, so we read the ratios.
+\begin{itemize}
+\item \textbf{Frozen network vs baseline.} The frozen network has many more total parameters but trains far fewer. It
+  is somewhat slower at batch size 1 and about equal per image at batch 32. In return it gives a small but stable AP
+  gain and better raw Brier.
+\item \textbf{Fine-tuning vs frozen.} Fine-tuning keeps the same architecture, size and memory, and nearly the same
+  inference latency. Its whole cost is \FineTuneMinutes{} minutes of one-off CPU training. In return it gives the
+  largest gain in the project. That is clearly worth it.
+\item \textbf{Localizers.} Level 2 is faster than Level 1 at both batch sizes and far more accurate, at higher peak
+  memory. Level 1 spends most of its time on patch features and still does not beat the free location prior.
+\end{itemize}
+
+\subsection{Held-out evaluation}\label{sec:final}
+\input{tables/tab_final_classifiers.tex}
+\input{tables/tab_final_localizers.tex}
+\input{tables/tab_final_per_class.tex}
+After locking, the evaluation split was unlocked and scored once, with every model re-predicted from the hashed files;
+nothing was re-tuned afterwards. Tables~\ref{tab:finalclassifiers}--\ref{tab:finalperclass} give the results.
+
+\paragraph{Classification.} Classifier L2 reaches \EvalLTwoAP{} \EvalLTwoAPCI{} against \EvalLOneAP{} \EvalLOneAPCI{}
+for L1, a paired gain of +\EvalLTwoMinusLOne{} \EvalLTwoMinusLOneCI{} (AUC +\EvalLTwoMinusLOneAUC{}
+\EvalLTwoMinusLOneAUCCI{}). Fine-tuning adds +\EvalLTwoMinusFrozen{} \EvalLTwoMinusFrozenCI{} over the frozen
+reference. The frozen reference now beats L1 as well (+\EvalFrozenMinusLOne{} \EvalFrozenMinusLOneCI{}), consistent
+with the split-sensitivity result. L2 has the best AP on \EvalLTwoBeatsLOneClasses{} of 14 classes against L1 and
+\EvalLTwoBeatsFrozenClasses{} against the frozen reference. The exceptions are Atelectasis against L1 (only
+\EvalAtelectasisPositives{} evaluation positives) and Calcification against the frozen reference. Platt-calibrated Brier stays low for all three models
+(\EvalLTwoBrierPlatt{} for L2).
+
+\paragraph{Localization.} Localizer L2 reaches \EvalLocLTwoMAPFour{} \EvalLocLTwoMAPFourCI{}, well above the
+location prior (\EvalPriorLTwoMAPFour{} \EvalPriorLTwoMAPFourCI{}), with non-overlapping intervals.
+Localizer L1 (\EvalLocLOneMAPFour{}) lands just above the prior, but its intervals overlap the prior's, and much of
+its score comes from Atelectasis (AP \EvalAtelectasisLocLOne{} on only \EvalAtelectasisBoxes{} boxes), so it is not a
+demonstrated win. Per class, the prior still beats Localizer L2 on Cardiomegaly (\EvalCardioPrior{} vs
+\EvalCardioLocLTwo{}) and Aortic enlargement (\EvalAorticPrior{} vs \EvalAorticLocLTwo{}). L2 wins on diffuse findings
+whose position varies (Pleural effusion, ILD, Infiltration, Lung Opacity). Small findings stay near zero for every
+method.
+
+\paragraph{Evaluation vs tune.} Tune was mildly optimistic:
+\begin{itemize}
+\item \textbf{The baseline dropped most} (macro AP \EvalMinusTuneLOneAP{}). Its $C$ was chosen on tune in the progress
+  report.
+\item \textbf{The holdout-selected models dropped less.} Classifier L2's AP changed by \EvalMinusTuneLTwoAP{} and its
+  F1 at fixed thresholds by \EvalMinusTuneLTwoFOne{}. Localizer L2's mAP@0.4 changed by \EvalMinusTuneLocLTwo{}.
+\item \textbf{The rankings did not change.} For classifiers: L2, then the frozen reference, then L1. For localizers:
+  L2 first, with L1 and the prior close together.
+\item \textbf{Near-duplicates explain nothing.} Without the \DupEvalExcluded{} near-duplicate evaluation images, macro
+  AP moves by at most \NearDupMaxClassifier{} and mAP by at most \NearDupMaxLocalizer{}.
+\end{itemize}
+
+\section{Conclusion}\label{sec:limits}
+\paragraph{Main findings.}
+\begin{itemize}
+\item \textbf{Fine-tuning} the last blocks of a small pretrained network gives a large, significant gain in
+  classification AP over both a classical baseline and the same network frozen, at almost no inference cost.
+\item \textbf{Frozen transfer} alone gives a smaller but stable gain.
+\item \textbf{Calibration:} raw probabilities are badly calibrated, and per-class Platt scaling fitted on held-out
+  training predictions fixes this without changing the ranking.
+\item \textbf{Localization} with simple heads is weak. The classical localizer barely beats a fixed location prior,
+  and the prior still beats our best localizer on the two fixed-location findings.
+\item \textbf{Failures} concentrate on rare classes, small lesions and findings the readers disagreed on. The
+  fine-tuned model is conservative on positives that only two of three readers marked.
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item \textbf{The split is by image, not by patient.} Same-patient follow-up scans across splits cannot be ruled out,
+  although the near-duplicate audit found no cross-split copies.
+\item \textbf{Inherited PNG conversion.} The images come from a third-party PNG conversion, whose preprocessing we did
+  not control.
+\item \textbf{Rare classes.} Several classes have fewer than 20 tune or evaluation positives, so their per-class
+  results are very uncertain.
+\item \textbf{Coarse localization.} The localizers predict on a $16\times16$ grid or with 64-pixel patches, too coarse
+  for small nodules and calcifications. Consensus boxes also miss positives where the readers disagreed on the
+  location.
+\item \textbf{Hyperparameters were not re-tuned per label target.}
+\item \textbf{Classifier L2's training data and holdout.} It was trained on 80\% of train, while L1 used all of train.
+  This works against L2, so the comparison is conservative. Its holdout was used both for early stopping and for
+  fitting the calibrators and thresholds, though never for gradient updates.
+\item \textbf{Split sensitivity covers only the frozen models.} The fine-tuned model was not included, because
+  five more fine-tunes would have cost several CPU hours.
+\item \textbf{No soft-target fine-tune.} Soft targets helped the frozen head, but we did not fine-tune with them.
+\item \textbf{Tune was mildly optimistic for the baseline,} whose $C$ was chosen on tune in the progress report.
+\end{itemize}
+
+\paragraph{Future work.}
+\begin{itemize}
+\item Fine-tune with soft targets and at higher resolution.
+\item Fine-tune the larger backbones.
+\item Use the fine-tuned encoder for localization, or a proper detector if a GPU is available.
+\item Fit out-of-fold calibration for the fine-tuned model.
+\item Repeat the split-sensitivity analysis with the fine-tuned model.
+\item Split by patient where patient identifiers are available.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{vinbig} VinBigData. \emph{VinBigData Chest X-ray Abnormalities Detection}. Kaggle, 2020.
+  \url{https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection}
+\bibitem{vindr} H.~Q. Nguyen et al. VinDr-CXR: An open dataset of chest X-rays with radiologist's annotations.
+  \emph{Scientific Data}, 9:429, 2022. doi:10.1038/s41597-022-01498-w
+\bibitem{png} xhlulu. \emph{VinBigData Chest X-ray PNG (512px, original ratio)}. Kaggle dataset.
+  \url{https://www.kaggle.com/datasets/xhlulu/vinbigdata-chest-xray-png-512px-original-ratio}
+\bibitem{mobilenet} A.~Howard et al. Searching for MobileNetV3. In \emph{Proc.\ ICCV}, 2019.
+\bibitem{hog} N.~Dalal and B.~Triggs. Histograms of oriented gradients for human detection. In \emph{Proc.\ CVPR}, 2005.
+\bibitem{platt} J.~Platt. Probabilistic outputs for support vector machines and comparisons to regularized
+  likelihood methods. In \emph{Advances in Large Margin Classifiers}, 1999.
+\bibitem{isotonic} B.~Zadrozny and C.~Elkan. Transforming classifier scores into accurate multiclass probability
+  estimates. In \emph{Proc.\ KDD}, 2002.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Additional tables}\label{app:tables}
+\input{tables/tab_ablation.tex}
+\input{tables/tab_locselect.tex}
+
+\end{document}

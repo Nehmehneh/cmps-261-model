@@ -1,0 +1,94 @@
+{
+  "tab_classification": {
+    "sources": {
+      "phase1/comparison_fixed.csv": "2026-11-13T16:21:45",
+      "phase1/bootstrap.json": "2026-11-13T16:21:45"
+    },
+    "missing": [],
+    "rows": 7
+  },
+  "tab_per_class": {
+    "sources": {
+      "phase1/per_class_fixed.csv": "2026-11-13T16:21:45"
+    },
+    "missing": [],
+    "rows": 14
+  },
+  "tab_targets": {
+    "sources": {
+      "phase2/comparison_targets.csv": "2026-11-13T16:30:17"
+    },
+    "missing": [],
+    "rows": 6
+  },
+  "tab_ablation": {
+    "sources": {
+      "phase3/ablation_table.csv": "2026-11-13T20:56:46"
+    },
+    "missing": [],
+    "rows": 15
+  },
+  "tab_localization": {
+    "sources": {
+      "phase4/level1/summary.json": "2026-11-13T17:54:02",
+      "phase4/level2/summary.json": "2026-11-13T18:01:51"
+    },
+    "missing": [],
+    "rows": 7
+  },
+  "tab_locselect": {
+    "sources": {
+      "phase3/localizer_holdout_selection.csv": "2026-11-13T20:57:12"
+    },
+    "missing": [],
+    "rows": 8
+  },
+  "tab_agreement": {
+    "sources": {
+      "phase5/locked/reader_agreement.csv": "2026-11-13T21:40:00"
+    },
+    "missing": [],
+    "rows": 8
+  },
+  "tab_splits": {
+    "sources": {
+      "phase6/summary.csv": "2026-11-13T18:56:26",
+      "phase6/run.json": "2026-11-13T18:56:29"
+    },
+    "missing": [],
+    "rows": 8
+  },
+  "tab_complexity": {
+    "sources": {
+      "phase7/complexity.csv": "2026-11-13T21:47:15",
+      "phase7/complexity.json": "2026-11-13T21:47:15"
+    },
+    "missing": [],
+    "rows": 5
+  },
+  "tab_final_classifiers": {
+    "sources": {
+      "final_eval/evaluation/summary.json": "2026-11-13T22:16:01",
+      "locked/locked_tune_summary.json": "2026-11-13T21:39:01"
+    },
+    "missing": [],
+    "rows": 3
+  },
+  "tab_final_localizers": {
+    "sources": {
+      "final_eval/evaluation/summary.json": "2026-11-13T22:16:01",
+      "locked/locked_tune_summary.json": "2026-11-13T21:39:01"
+    },
+    "missing": [],
+    "rows": 5
+  },
+  "tab_final_per_class": {
+    "sources": {
+      "final_eval/evaluation/per_class_classifiers.csv": "2026-11-13T22:09:01",
+      "final_eval/evaluation/per_class_localizers.csv": "2026-11-13T22:16:01"
+    },
+    "missing": [],
+    "rows": 14
+  },
+  "_generated": "2026-11-15T18:27:21"
+}

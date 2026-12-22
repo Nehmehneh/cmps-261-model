@@ -1,0 +1,19 @@
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Complexity on one CPU and the same 32 tune images (3 warm-up + 20 timed runs, median). Main metric: macro AP for the classifiers, mAP@0.4 for the localizers (tune).}
+\label{tab:complexity}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Model & Params & Trainable & MB & Feat. ms & Infer. ms (b=1) & ms/img (b=32) & Peak RAM MB & Main metric [CI] \\
+\midrule
+HOG + intensity LR & 29,190 & 29,190 & 0.79 & 2.4 & 18.1 & 7.6 & 325 & 0.277 [0.257, 0.317] \\
+MobileNetV3 + head & 935,086 & 8,078 & 3.69 & 25.9 & 26.7 & 8.6 & 553 & 0.289 [0.272, 0.336] \\
+MobileNetV3 fine-tuned & 935,086 & 652,718 & 3.69 & 31.0 & 32.2 & 8.3 & 557 & 0.361 [0.344, 0.409] \\
+Level 1 (patches) & 4,648 & 4,648 & 0.03 & 117.5 & 151.6 & 147.2 & 452 & 0.002 [0.002, 0.004] \\
+Level 2 (feature map) & 935,086 & 8,078 & 3.73 & 48.6 & 59.7 & 36.2 & 1050 & 0.057 [0.042, 0.085] \\
+\bottomrule
+\end{tabular}
+}
+\end{table}

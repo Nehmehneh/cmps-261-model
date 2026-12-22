@@ -1,0 +1,21 @@
+# Versions installed on the current project machine (Python 3.14.7, Windows 11, CPU-only torch).
+# The progress-report runs used Python 3.13.14 with numpy 2.5.1, pandas 3.0.5, reportlab 4.4.9
+# on a different machine; see results/environment.json.
+numpy==2.5.3
+pandas==3.0.6
+scipy==1.18.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+Pillow==12.3.0
+torch==2.15.0
+torchvision==0.29.2
+matplotlib==3.11.2
+joblib==1.6.0
+psutil==7.2.2
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==7.4.0
+reportlab==5.0.1
+# Only needed to re-download data or convert DICOMs; not installed on the current machine.
+# kagglehub==1.0.3
+# pydicom==3.0.2

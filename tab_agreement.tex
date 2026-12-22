@@ -1,0 +1,20 @@
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Locked classifiers by number of readers who marked the class (tune image-class pairs, raw probabilities). The majority label is positive for 2 or 3 readers.}
+\label{tab:agreement}
+\begin{tabular}{lrrlrr}
+\toprule
+Model & Readers & Pairs & Label & Median $p$ & Brier \\
+\midrule
+Classifier L1 (HOG LR) & 0/3 & 29,172 & neg. & 0.043 & 0.061 \\
+Classifier L1 (HOG LR) & 1/3 & 970 & neg. & 0.478 & 0.329 \\
+Classifier L1 (HOG LR) & 2/3 & 552 & pos. & 0.649 & 0.264 \\
+Classifier L1 (HOG LR) & 3/3 & 806 & pos. & 0.851 & 0.128 \\
+Classifier L2 (fine-tuned) & 0/3 & 29,172 & neg. & 0.000 & 0.017 \\
+Classifier L2 (fine-tuned) & 1/3 & 970 & neg. & 0.279 & 0.190 \\
+Classifier L2 (fine-tuned) & 2/3 & 552 & pos. & 0.475 & 0.379 \\
+Classifier L2 (fine-tuned) & 3/3 & 806 & pos. & 0.768 & 0.193 \\
+\bottomrule
+\end{tabular}
+\end{table}

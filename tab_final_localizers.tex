@@ -1,0 +1,17 @@
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Final evaluation of the localizers (evaluation split, majority consensus boxes): mAP with 95\% bootstrap CIs, and tune mAP@0.4 for comparison. Italic rows are references or sensitivity rows, not selections.}
+\label{tab:finallocalizers}
+\begin{tabular}{lrrrr}
+\toprule
+Localizer & Eval mAP@0.4 [CI] & Tune mAP@0.4 & Eval mAP@0.5 [CI] & Boxes \\
+\midrule
+Localizer L2 (Level 2 + L2 prob) & 0.053 [0.045, 0.078] & 0.062 & 0.031 [0.025, 0.052] & 5,745 \\
+\textit{Level 2 heatmap only} & 0.051 [0.043, 0.075] & 0.057 & 0.030 [0.023, 0.050] & 77,169 \\
+Localizer L1 (Level 1 + peak) & 0.024 [0.016, 0.056] & 0.015 & 0.008 [0.005, 0.017] & 98,995 \\
+\textit{Location prior x L1 prob} & 0.020 [0.016, 0.026] & 0.025 & 0.008 [0.006, 0.011] & 31,500 \\
+\textit{Location prior x L2 prob} & 0.021 [0.017, 0.027] & 0.023 & 0.008 [0.006, 0.011] & 31,500 \\
+\bottomrule
+\end{tabular}
+\end{table}
