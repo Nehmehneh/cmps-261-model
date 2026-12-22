@@ -1,0 +1,28 @@
+{
+  "python": "3.13.14 (tags/v3.13.14:fd17997, Jun 10 2026, 13:03:48) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "logical_cpus": 8,
+  "ram_gb_approx": 8,
+  "gpu": "NVIDIA GeForce MX330 2GB",
+  "training_device": "cpu",
+  "seed": 7057,
+  "phase0_check": {
+    "date": "2026-11-12",
+    "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "logical_cpus": 12,
+    "ram_gb": 15.6,
+    "torch_version": "2.15.0+cpu",
+    "torch_cuda_build": null,
+    "cuda_available": false,
+    "os_video_adapters": [
+      "Intel(R) UHD Graphics"
+    ],
+    "training_device": "cpu",
+    "cuda_note": "No NVIDIA GPU; Intel UHD Graphics only. CPU-only torch build.",
+    "packages_installed_this_machine": {
+      "scikit-image": "0.26.0 (installed 2026-11-12; exact pinned version, cp314 wheel)"
+    }
+  },
+  "note": "Top-level fields describe the machine used for the progress-report runs (5 Nov 2026). phase0_check describes the current machine used from Phase 0 onward."
+}

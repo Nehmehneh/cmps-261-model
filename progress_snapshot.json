@@ -1,0 +1,16 @@
+{
+  "recorded_on": "2026-11-05",
+  "description": "Summary copied from the original progress report for PDF regeneration when local data/processed audit files are absent. Not a replacement for the original audits.",
+  "annotation_audit": {
+    "rows": 67914,
+    "images": 15000,
+    "images_with_label_disagreement": 3683
+  },
+  "png_release_audit": {
+    "final_split_sizes": {
+      "train": 10500,
+      "tune": 2250,
+      "evaluation": 2250
+    }
+  }
+}

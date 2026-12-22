@@ -1,0 +1,56 @@
+[
+  {
+    "model": "baseline",
+    "n": 2250,
+    "f1_threshold_policy": "per-class tuning-optimized",
+    "macro_prevalence_reference": 0.04311111111111111,
+    "macro_average_precision": 0.2766813657197204,
+    "macro_roc_auc": 0.8358625818755031,
+    "macro_f1": 0.325743243025733,
+    "mean_brier": 0.07433144918978271,
+    "selection": {
+      "features": "hog_intensity",
+      "C": 0.001,
+      "macro_average_precision": 0.2766813657197204,
+      "feature_seconds": 67.79316349999954,
+      "fit_seconds": 11.34738280000056,
+      "tuning_inference_seconds": 0.2300293000007514,
+      "feature_count": 2084,
+      "threshold_metrics_are_tuning_estimates": true,
+      "evaluation_split_used": false
+    },
+    "training_prevalence_brier_reference": 0.03917875153871072,
+    "agreement_n": 1701,
+    "agreement_brier": 0.03671959148861949,
+    "disagreement_n": 549,
+    "disagreement_brier": 0.190866549280272
+  },
+  {
+    "model": "transfer",
+    "n": 2250,
+    "f1_threshold_policy": "fixed 0.5",
+    "macro_prevalence_reference": 0.04311111196875572,
+    "macro_average_precision": 0.2894541363289346,
+    "macro_roc_auc": 0.8633063866218729,
+    "macro_f1": 0.30245303032107734,
+    "mean_brier": 0.04853498563170433,
+    "selection": {
+      "weight_decay": 0.1,
+      "epoch": 25,
+      "macro_average_precision": 0.2894541363289346,
+      "training_loss": 0.24175685886518064,
+      "head_training_seconds": 7.295481399999517,
+      "feature_extraction_seconds": 121.73771690000012,
+      "frozen_encoder_parameters": 927008,
+      "trainable_parameters": 8078,
+      "evaluation_split_used": false,
+      "backbone_finetuned": false,
+      "pretraining": "ImageNet supervised classification; no VinDr-CXR pretraining claimed"
+    },
+    "training_prevalence_brier_reference": 0.03917875153871072,
+    "agreement_n": 1701,
+    "agreement_brier": 0.021836433559656143,
+    "disagreement_n": 549,
+    "disagreement_brier": 0.13125672936439514
+  }
+]
